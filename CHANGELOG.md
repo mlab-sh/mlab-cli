@@ -2,6 +2,21 @@
 
 All notable changes to `mlab`. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Added
+
+- **Usage stats on requests to `vuln.mlab.sh`**, on by default: an `X-Mlab-Client` header with a random install id (stored in `~/.mlab/telemetry_id`, never created in CI), the operating system and what started the command (`manual`, `ci` or `hook`). No other host gets it. Turn it off with `mlab config set telemetry off` or `MLAB_TELEMETRY=0`. See [Hosts](https://github.com/mlab-sh/mlab-cli/wiki/Hosts#usage-stats).
+- `telemetry` key in the config file and in profiles.
+
+### Changed
+
+- While the stats are on, a redirect from `vuln.mlab.sh` to another host is no longer followed.
+
+### Security
+
+- `serde_json` 1.0.157: fixes RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659. `serde` and `pin-project-lite` move off yanked releases.
+
 ## 1.3.0 - 2026-11-05
 
 Domain scan v2.

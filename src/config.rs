@@ -12,6 +12,7 @@ pub const CVE_HOSTNAME_ENV: &str = "MLAB_CVE_HOSTNAME";
 pub const VULN_TOKEN_ENV: &str = "MLAB_VULN_TOKEN";
 pub const ACTORS_HOSTNAME_ENV: &str = "MLAB_ACTORS_HOSTNAME";
 pub const PROFILE_ENV: &str = "MLAB_PROFILE";
+pub const TELEMETRY_ENV: &str = "MLAB_TELEMETRY";
 
 pub const DEFAULT_HOSTNAME: &str = "https://mlab.sh";
 pub const DEFAULT_CVE_HOSTNAME: &str = "https://vuln.mlab.sh";
@@ -31,6 +32,9 @@ pub struct Config {
     /// different service, different issuer, and it only lifts the scan quota.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub vuln_token: String,
+    /// Usage stats sent to vuln.mlab.sh, see `telemetry.rs`.
+    #[serde(default = "default_telemetry", deserialize_with = "scalar")]
+    pub telemetry: String,
     /// Named overlays, for people who work across several organisations.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub profiles: BTreeMap<String, Profile>,
@@ -50,6 +54,29 @@ pub struct Profile {
     pub api_key: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub vuln_token: String,
+    #[serde(
+        default,
+        skip_serializing_if = "String::is_empty",
+        deserialize_with = "scalar"
+    )]
+    pub telemetry: String,
+}
+
+/// People write `telemetry: false` as readily as `telemetry: off`. A bare
+/// boolean must not fail the parse: `load` would drop the whole file with it.
+fn scalar<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    use serde_yaml::Value;
+    Ok(match Value::deserialize(d)? {
+        Value::String(s) => s,
+        Value::Bool(b) => b.to_string(),
+        Value::Number(n) => n.to_string(),
+        Value::Null => String::new(),
+        _ => "off".to_string(),
+    })
+}
+
+fn default_telemetry() -> String {
+    "on".to_string()
 }
 
 fn default_hostname() -> String {
@@ -72,6 +99,7 @@ impl Default for Config {
             actors_hostname: default_actors_hostname(),
             api_key: String::new(),
             vuln_token: String::new(),
+            telemetry: default_telemetry(),
             profiles: BTreeMap::new(),
         }
     }
@@ -108,7 +136,11 @@ impl Config {
         let path = Self::path();
         if path.exists() {
             let content = fs::read_to_string(&path).expect("Failed to read config file");
-            serde_yaml::from_str(&content).unwrap_or_default()
+            // A file that does not parse may have held an opt-out.
+            serde_yaml::from_str(&content).unwrap_or_else(|_| Self {
+                telemetry: "off".to_string(),
+                ..Self::default()
+            })
         } else {
             Self::default()
         }
@@ -152,6 +184,7 @@ impl Config {
         overlay(&mut config.actors_hostname, &profile.actors_hostname);
         overlay(&mut config.api_key, &profile.api_key);
         overlay(&mut config.vuln_token, &profile.vuln_token);
+        overlay(&mut config.telemetry, &profile.telemetry);
         config
     }
 
@@ -201,6 +234,16 @@ impl Config {
             "",
         );
         Some(token).filter(|t| !t.is_empty())
+    }
+
+    /// Not `resolve`: the environment and the file can each turn the stats off,
+    /// and neither can turn them back on over the other.
+    pub fn telemetry_enabled(&self) -> bool {
+        let env = std::env::var(TELEMETRY_ENV).unwrap_or_default();
+        let env_off = ["0", "false", "off", "no"].contains(&env.trim().to_lowercase().as_str());
+        // In the file, a value we do not recognise was meant as an opt-out.
+        let file = self.telemetry.trim().to_lowercase();
+        !env_off && ["", "on", "true", "1", "yes"].contains(&file.as_str())
     }
 
     pub fn resolved_api_key(&self, flag: Option<&str>) -> String {
@@ -271,6 +314,7 @@ mod tests {
             actors_hostname: "https://staging-actors.mlab.sh".to_string(),
             api_key: "k".to_string(),
             vuln_token: "t".to_string(),
+            telemetry: "off".to_string(),
             profiles: BTreeMap::new(),
         };
         let back: Config = serde_yaml::from_str(&serde_yaml::to_string(&c).unwrap()).unwrap();
@@ -278,6 +322,22 @@ mod tests {
         assert_eq!(back.cve_hostname, c.cve_hostname);
         assert_eq!(back.api_key, c.api_key);
         assert_eq!(back.vuln_token, c.vuln_token);
+        assert_eq!(back.telemetry, c.telemetry);
+    }
+
+    #[test]
+    fn telemetry_is_on_by_default_and_off_however_the_file_says_it() {
+        let enabled = |yaml: &str| {
+            let c: Config = serde_yaml::from_str(yaml).expect("parses");
+            assert_eq!(c.api_key, "k", "the rest of the file survives: {yaml}");
+            c.telemetry_enabled()
+        };
+        for on in ["", "\ntelemetry: on", "\ntelemetry: true", "\ntelemetry:"] {
+            assert!(enabled(&format!("api_key: k{on}")), "{on}");
+        }
+        for off in ["off", "OFF", "false", "0", "no", "'no'", "disabled", "[]"] {
+            assert!(!enabled(&format!("api_key: k\ntelemetry: {off}")), "{off}");
+        }
     }
 
     #[test]

@@ -4,6 +4,7 @@ mod config;
 mod cvss;
 mod error;
 mod output;
+mod telemetry;
 mod ui;
 mod util;
 
@@ -531,7 +532,7 @@ enum ConfigAction {
     },
     /// Print one value
     Get {
-        /// hostname, cve_hostname, actors_hostname, api_key or vuln_token
+        /// hostname, cve_hostname, actors_hostname, api_key, vuln_token or telemetry
         key: String,
 
         /// Show credentials in full instead of masked
@@ -540,7 +541,7 @@ enum ConfigAction {
     },
     /// Write one value
     Set {
-        /// hostname, cve_hostname, actors_hostname, api_key or vuln_token
+        /// hostname, cve_hostname, actors_hostname, api_key, vuln_token or telemetry
         key: String,
         /// Value to store
         value: String,
@@ -779,14 +780,14 @@ fn make_actors_client(cli: &Cli) -> HostClient {
     let config = Config::load_with_profile(cli.profile.as_deref());
     let hostname = config.resolved_actors_hostname(cli.actors_hostname.as_deref());
     // Public, read-only host: no credential to pass.
-    HostClient::new(&hostname, None)
+    HostClient::new(&hostname, None, false)
 }
 
 fn make_vuln_client(cli: &Cli) -> HostClient {
     let config = Config::load_with_profile(cli.profile.as_deref());
     let hostname = config.resolved_cve_hostname(cli.cve_hostname.as_deref());
     let token = config.resolved_vuln_token(cli.vuln_token.as_deref());
-    HostClient::new(&hostname, token)
+    HostClient::new(&hostname, token, config.telemetry_enabled())
 }
 
 fn make_client(cli: &Cli) -> MlabClient {

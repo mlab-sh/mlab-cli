@@ -57,6 +57,42 @@ sub-command actually calls.
 carrying a short `Retry-After` is waited out, a long one is reported as a quota
 error rather than silently sleeping for minutes.
 
+### Usage stats
+
+Every request the CLI makes, to any host, names it in the `User-Agent`:
+`mlab-cli/<version>`. Requests to `vuln.mlab.sh` also carry one header of usage
+stats:
+
+```
+X-Mlab-Client: v=1; iid=5b0c0f0e-6a0e-4c55-9a53-0f3f0c1d2e3f; os=darwin; trigger=manual
+```
+
+| Field | Value |
+| --- | --- |
+| `v` | Version of this format |
+| `iid` | Random UUID made on first use and kept in `~/.mlab/telemetry_id`; not derived from the machine, the user or the account. Never created or sent in CI, and left out when the file cannot be written |
+| `os` | `darwin`, `linux` or `windows` |
+| `trigger` | `ci` when `CI` is set, `hook` when [pre-commit](Pre-commit) runs the command, otherwise `manual` |
+
+It travels on requests the CLI makes anyway, never on one of its own, and only
+to `vuln.mlab.sh` itself: `mlab.sh`, `actors.mlab.sh` and a `--cve-hostname`
+pointing anywhere else do not get it. A redirect from `vuln.mlab.sh` to another
+host is not followed while it is on.
+
+No project, folder, repository or user name is sent, and no path, host name or
+token is put in it. It is still not anonymous: the server logs the caller's IP,
+and a request made with a vuln token belongs to an account.
+
+To turn it off, either of these is enough:
+
+```bash
+mlab config set telemetry off
+export MLAB_TELEMETRY=0          # or false, off, no
+```
+
+The header is then not sent and no id is created. The `User-Agent` stays. An id
+that already exists is no longer read; delete `~/.mlab/telemetry_id` to drop it.
+
 ## `actors.mlab.sh` — the threat actor database
 
 Public and read-only. No credential is ever sent, and none is accepted.

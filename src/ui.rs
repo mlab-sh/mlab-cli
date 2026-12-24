@@ -51,7 +51,7 @@ pub fn init(quiet: bool) {
     ENABLED.store(animated, Ordering::SeqCst);
 }
 
-fn env_flag(name: &str) -> bool {
+pub fn env_flag(name: &str) -> bool {
     std::env::var(name)
         .map(|v| !v.is_empty() && v != "0" && v != "false")
         .unwrap_or(false)

@@ -102,8 +102,9 @@ A dependency scan needs no platform key at all — only the optional token above
 
 ## What ends up on disk
 
-Only `~/.mlab/conf.yml`, written with mode `0600`. Credentials in it are masked
-when printed:
+Credentials go to `~/.mlab/conf.yml` only, written with mode `0600`
+([Configuration](Configuration) lists what else is in that directory). They are
+masked when printed:
 
 ```console
 $ mlab config list

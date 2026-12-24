@@ -29,6 +29,7 @@ cve_hostname     https://vuln.mlab.sh
 actors_hostname  https://actors.mlab.sh
 api_key          mlab…mnop
 vuln_token       —
+telemetry        on
 ```
 
 The **effective** configuration — after the selected profile has been overlaid,
@@ -57,8 +58,12 @@ mlab --profile work config set api_key mlab_xxx
 Writes one key. With `--profile`, it writes into that profile's block rather
 than the top level, creating it if it does not exist.
 
-The writable keys are `hostname`, `cve_hostname`, `actors_hostname`, `api_key`
-and `vuln_token`.
+The writable keys are `hostname`, `cve_hostname`, `actors_hostname`, `api_key`,
+`vuln_token` and `telemetry`.
+
+`telemetry` is `on` or `off`, and controls the [usage stats](Hosts#usage-stats)
+sent to `vuln.mlab.sh`. Any value that does not read as "on" turns them off.
+`MLAB_TELEMETRY=0` turns them off too, whatever the file says.
 
 ## Masking
 

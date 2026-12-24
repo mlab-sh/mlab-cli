@@ -106,6 +106,23 @@ since installing a module downloads and runs code. See
 [Modules](https://github.com/mlab-sh/mlab-cli/wiki/Modules) for the install
 pipeline, the checksum check and how to publish one.
 
+## Usage stats
+
+Requests to `vuln.mlab.sh`, and to no other host, carry an `X-Mlab-Client`
+header saying how the CLI is used: a random install id, the operating system,
+and whether a person, a CI job or a pre-commit hook started it. It is on by
+default. It never holds a name, a path, a host name or a key, but it is not
+anonymous: the server also logs the caller's IP, and a request made with a token
+belongs to an account.
+
+```bash
+mlab config set telemetry off   # for good
+export MLAB_TELEMETRY=0         # or from the environment
+```
+
+Either one is enough. The `User-Agent` (`mlab-cli/<version>`) is always sent.
+Field by field: [Hosts](https://github.com/mlab-sh/mlab-cli/wiki/Hosts#usage-stats).
+
 ## Documentation
 
 The [wiki](https://github.com/mlab-sh/mlab-cli/wiki) has a page per command and

@@ -10,6 +10,7 @@ cve_hostname: https://vuln.mlab.sh
 actors_hostname: https://actors.mlab.sh
 api_key: <your key>
 vuln_token: <optional vuln.mlab.sh CI token>
+telemetry: on        # off stops the usage stats sent to vuln.mlab.sh
 ```
 
 You can edit it by hand. `mlab login` rewrites the key, `mlab logout` clears it
@@ -25,7 +26,9 @@ mlab config set hostname https://staging.mlab.sh
 The file is not created until something needs to write it. Everything works
 from the environment alone, which is what a CI runner usually wants.
 
-`conf.yml` is the only thing the core writes to `~/.mlab`. Installing a
+Besides `conf.yml`, the core writes one file to `~/.mlab`: `telemetry_id`, the
+random install id of the [usage stats](Hosts#usage-stats), created by the first
+request to `vuln.mlab.sh` unless they are turned off or `CI` is set. Installing a
 [module](Modules) adds `bin/`, `modules.json` and a `catalog.json` cache
 alongside it; removing every module leaves the config untouched.
 

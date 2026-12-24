@@ -4,9 +4,10 @@ use std::thread;
 use std::time::Duration;
 
 use reqwest::blocking::{multipart, Client, Response};
-use reqwest::StatusCode;
+use reqwest::{redirect, StatusCode, Url};
 
 use crate::error::{ApiError, ErrorKind};
+use crate::telemetry;
 
 /// Attempts for a safe (GET) request, including the first one.
 const MAX_ATTEMPTS: u32 = 3;
@@ -49,7 +50,7 @@ impl MlabClient {
         let root_url = hostname.trim_end_matches('/').to_string();
         let base_url = format!("{}/api/v1", root_url);
         Self {
-            client: build_http_client(),
+            client: http_client(redirect::Policy::default()),
             root_url,
             base_url,
             api_key: api_key.to_string(),
@@ -117,10 +118,11 @@ impl MlabClient {
     }
 }
 
-pub fn build_http_client() -> Client {
+fn http_client(redirects: redirect::Policy) -> Client {
     Client::builder()
         .timeout(Duration::from_secs(TIMEOUT_SECS.load(Ordering::SeqCst)))
         .user_agent(concat!("mlab-cli/", env!("CARGO_PKG_VERSION")))
+        .redirect(redirects)
         .build()
         .unwrap_or_else(|_| Client::new())
 }
@@ -191,6 +193,10 @@ pub fn retry_after(resp: &Response) -> Option<Duration> {
         .map(Duration::from_secs)
 }
 
+fn is_telemetry_host(url: Option<&Url>) -> bool {
+    url.and_then(Url::host_str) == Some(telemetry::HOST)
+}
+
 /// Client for the auxiliary hosts — `vuln.mlab.sh` and `actors.mlab.sh` — which
 /// share a shape that differs from the main API: no `/api/v1` prefix baked into
 /// the base URL, most routes public, and an optional bearer token (vuln's
@@ -199,21 +205,45 @@ pub struct HostClient {
     client: Client,
     base_url: String,
     token: Option<String>,
+    telemetry: bool,
 }
 
 impl HostClient {
-    pub fn new(hostname: &str, token: Option<String>) -> Self {
+    pub fn new(hostname: &str, token: Option<String>, telemetry: bool) -> Self {
+        // Checked on the host itself, so an override gets nothing.
+        let telemetry = telemetry && is_telemetry_host(Url::parse(hostname).ok().as_ref());
+        // reqwest strips `Authorization` from a cross-host redirect but not a
+        // custom header, so such a redirect is not followed.
+        let redirects = if telemetry {
+            redirect::Policy::custom(|attempt| {
+                if is_telemetry_host(Some(attempt.url())) {
+                    redirect::Policy::default().redirect(attempt)
+                } else {
+                    attempt.stop()
+                }
+            })
+        } else {
+            redirect::Policy::default()
+        };
         Self {
-            client: build_http_client(),
+            client: http_client(redirects),
             base_url: hostname.trim_end_matches('/').to_string(),
             token: token.filter(|t| !t.trim().is_empty()),
+            telemetry,
         }
     }
 
+    /// Headers every request to this host carries. Called after
+    /// `dry_run_guard`, so a dry run never creates the install id.
     fn authorize(
         &self,
         req: reqwest::blocking::RequestBuilder,
     ) -> reqwest::blocking::RequestBuilder {
+        let req = if self.telemetry {
+            req.header(telemetry::HEADER, telemetry::header_value())
+        } else {
+            req
+        };
         match &self.token {
             Some(t) => req.header("Authorization", format!("Bearer {t}")),
             None => req,

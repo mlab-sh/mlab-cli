@@ -247,6 +247,9 @@ pub fn mlab_env(home: &TempHome, args: &[&str], env: &[(&str, &str)]) -> Output 
         .env_remove("MLAB_API_KEY")
         .env_remove("MLAB_HOSTNAME")
         .env_remove("MLAB_CVE_HOSTNAME")
+        .env_remove("MLAB_TELEMETRY")
+        .env_remove("CI")
+        .env_remove("PRE_COMMIT")
         .env("HOME", &home.path)
         .env("NO_COLOR", "1");
     for (k, v) in env {

@@ -15,6 +15,7 @@ const KEYS: &[&str] = &[
     "actors_hostname",
     "api_key",
     "vuln_token",
+    "telemetry",
 ];
 const SECRETS: &[&str] = &["api_key", "vuln_token"];
 
@@ -108,6 +109,7 @@ fn field<'a>(config: &'a Config, key: &str) -> &'a str {
         "actors_hostname" => &config.actors_hostname,
         "api_key" => &config.api_key,
         "vuln_token" => &config.vuln_token,
+        "telemetry" => &config.telemetry,
         _ => "",
     }
 }
@@ -119,6 +121,7 @@ fn set_field(config: &mut Config, key: &str, value: &str) {
         "actors_hostname" => &mut config.actors_hostname,
         "api_key" => &mut config.api_key,
         "vuln_token" => &mut config.vuln_token,
+        "telemetry" => &mut config.telemetry,
         _ => return,
     };
     *target = value.to_string();
@@ -131,6 +134,7 @@ fn profile_field<'a>(profile: &'a Profile, key: &str) -> &'a str {
         "actors_hostname" => &profile.actors_hostname,
         "api_key" => &profile.api_key,
         "vuln_token" => &profile.vuln_token,
+        "telemetry" => &profile.telemetry,
         _ => "",
     }
 }
@@ -142,6 +146,7 @@ fn set_profile_field(profile: &mut Profile, key: &str, value: &str) {
         "actors_hostname" => &mut profile.actors_hostname,
         "api_key" => &mut profile.api_key,
         "vuln_token" => &mut profile.vuln_token,
+        "telemetry" => &mut profile.telemetry,
         _ => return,
     };
     *target = value.to_string();
